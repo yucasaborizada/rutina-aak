@@ -1,0 +1,33 @@
+{
+  "name": "Rutina PTAP AAK",
+  "short_name": "Rutina PTAP",
+  "description": "Rutina de la planta de tratamiento de agua (PTAP) de AAK Villavicencio, con fotos, firma y reporte en PDF con QR.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "es-CO",
+  "background_color": "#EAF3F8",
+  "theme_color": "#0091CF",
+  "icons": [
+    {
+      "src": "icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
