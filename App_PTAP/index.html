@@ -233,11 +233,6 @@ canvas#firma{display:block;width:100%;height:180px;border:1.5px solid var(--line
     <div id="puntos"></div>
 
     <div class="bloque">
-      <h2>Observaciones generales</h2>
-      <textarea id="obsGeneral" placeholder="Algo más que deba saber el supervisor (opcional)" style="margin-top:10px"></textarea>
-    </div>
-
-    <div class="bloque">
       <h2>Firma del operador</h2>
       <p class="desc">Firme con el dedo dentro del recuadro.</p>
       <canvas id="firma" aria-label="Recuadro de firma"></canvas>
@@ -3007,7 +3002,7 @@ const DIQUES = [
   { id:"sub", nombre:"Diques subestación eléctrica", corto:"Subestación" },
   { id:"fr18", nombre:"Dique FR18", corto:"FR18" }
 ];
-const PUNTOS = [
+const TODAS = [
   { id:"etapa1", nombre:"PTAP",
     desc:"Nivel por tanteo de los tanques de margarinas y servicios, el número que marca el indicador de cada filtro (días que lleva sin retrolavado), litros de cada tanque de químicos (leer la marca de la línea del líquido) y preparación del polímero floculante",
     foto:"Tanques, controladores de los filtros y tanques de químicos",
@@ -3023,8 +3018,7 @@ const PUNTOS = [
       { nombre:"Tanques de químicos", items:[
         { id:"q_hipo", tipo:"num", nombre:"Hipoclorito de sodio 15 %", unidad:"L", min:30, cap:100, msgFuera:"Nivel bajo · reabastecer" },
         { id:"q_soda", tipo:"num", nombre:"Soda cáustica", unidad:"L", min:30, cap:100, msgFuera:"Nivel bajo · reabastecer" },
-        { id:"q_exro", tipo:"num", nombre:"EXRO 614", unidad:"L", min:30, cap:100, msgFuera:"Nivel bajo · reabastecer" },
-        { id:"q_coag", tipo:"num", nombre:"Coagulante", unidad:"L", porConfirmar:true },
+        { id:"q_exro", tipo:"num", nombre:"EXRO 614 (coagulante)", unidad:"L", min:30, cap:100, msgFuera:"Nivel bajo · reabastecer" },
         { id:"q_dosif", tipo:"sino", nombre:"Bombas dosificadoras funcionando" } ]},
       { nombre:"Polímero floculante", items:[
         { id:"pol", tipo:"opc", nombre:"Tanques de preparación (los 2)", opciones:["Bien preparado","Mal preparado"], esMalo:malo(["Mal preparado"]) } ]}
@@ -3043,14 +3037,13 @@ const PUNTOS = [
     ],
     items:[]},
   { id:"etapa3", nombre:"PTARI · Piscinas",
-    desc:"Nivel de las piscinas, si están limpias o con grasa, nivel de la trampa, nivel de la tolva de reproceso (debe permanecer baja) y foto del punto de vertimiento",
+    desc:"Nivel de las piscinas, si están limpias o con grasa, nivel de la trampa y nivel de la tolva de reproceso (debe permanecer baja)",
     foto:"Piscinas, trampa y tolva",
     items:[
       { id:"pisc_nivel", tipo:"num", unidad:"%", cap:100, min:30, msgFuera:"Nivel bajo", nombre:"Nivel de las piscinas" },
       { id:"pisc_limpia", tipo:"opc", nombre:"Estado de las piscinas", opciones:["Limpia","Sucia (grasa)"], esMalo:malo(["Sucia (grasa)"]) },
       { id:"trampa_nivel", tipo:"num", unidad:"%", cap:100, min:30, msgFuera:"Nivel bajo", nombre:"Nivel de la trampa" },
-      { id:"tolda_nivel", tipo:"num", unidad:"%", cap:100, nombre:"Nivel de la tolva de reproceso", max:30, msgFuera:"Tolva alta · debe estar baja" },
-      { id:"foto_vert", tipo:"foto", nombre:"Foto del punto de vertimiento" }
+      { id:"tolda_nivel", tipo:"num", unidad:"%", cap:100, nombre:"Nivel de la tolva de reproceso", max:30, msgFuera:"Tolva alta · debe estar baja" }
     ]},
   { id:"etapa5", nombre:"Torres de enfriamiento",
     desc:"En las torres 300, 200 y 75: válvula de agua potable, nivel de químicos y dosificadoras. En la torre BAC: nivel de químicos, si tiene agua y si la bomba está prendida",
@@ -3076,8 +3069,17 @@ const PUNTOS = [
         { id:"marg_lampara", tipo:"num", nombre:"Días que faltan para cambiar la lámpara (número de la pantalla)", unidad:"días", porConfirmar:true, mostrarSi:d=> d.valores.marg_equipo==="Prendida" } ]}
     ],
     items:[]},
+  { id:"vertimiento", nombre:"Punto de vertimiento", soloTurno:"R1",
+    desc:"Solo en la rutina 1: revisar cómo sale el agua en el punto de vertimiento y tomar foto",
+    foto:"Punto de vertimiento",
+    items:[
+      { id:"vert_agua", tipo:"opc", nombre:"¿Cómo está el agua?", opciones:["Normal","Contaminada"], esMalo:malo(["Contaminada"]) }
+    ]},
 ];
-PUNTOS.forEach(p=>{ p.fotoObligatoria = true; });
+TODAS.forEach(p=>{ p.fotoObligatoria = true; });
+// Etapas que aplican según la rutina elegida (algunas son solo para un turno)
+let PUNTOS = TODAS.filter(p=>!p.soloTurno);
+function refrescarEtapas(){ PUNTOS = TODAS.filter(p=>!p.soloTurno || p.soloTurno===datos.turno); }
 
 const LS_KEY = "aak_ptap_borrador_v1";
 const ICONO_CAM = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>';
@@ -3088,7 +3090,7 @@ let reporte = null;
 
 function nuevoRegistro(){
   const r = { inicio:new Date().toISOString(), turno:"", puntos:{}, diques:{} };
-  PUNTOS.forEach(p=>{ r.puntos[p.id] = { valores:{}, unidades:{}, estado:"", obs:"", fotos:[], extra:{} }; });
+  TODAS.forEach(p=>{ r.puntos[p.id] = { valores:{}, unidades:{}, estado:"", obs:"", fotos:[], extra:{} }; });
   return r;
 }
 function plural(n){ n=n.toLowerCase(); return /[aeiou]$/.test(n) ? n+"s" : n+"es"; }
@@ -3149,7 +3151,6 @@ function faltantes(p){
     else if(vacio(d.valores[l.key])) f.push(l.etiqueta);
   });
   if(p.fotoObligatoria && d.fotos.length===0) f.push("foto");
-  if(!d.estado) f.push("estado");
   if(d.estado==="mal" && !d.obs.trim()) f.push("observación de la novedad");
   return f;
 }
@@ -3169,7 +3170,7 @@ function claseEstado(p){
   const d = datos.puntos[p.id], f = faltantes(p);
   if(d.estado==="mal") return "mal";
   if(!f.length) return "ok";
-  const tocado = Object.values(d.valores).some(v=>!vacio(v)) || d.fotos.length || d.estado || Object.values(d.unidades).some(Boolean);
+  const tocado = Object.values(d.valores).some(v=>!vacio(v)) || d.fotos.length || Object.values(d.unidades).some(Boolean);
   return tocado ? "parcial" : "pend";
 }
 const TEXTO_ESTADO = { pend:"Pendiente", parcial:"En curso", ok:"Listo", mal:"Novedad" };
@@ -3181,12 +3182,13 @@ function pintarTodo(){
   PUNTOS.forEach((p,i)=>{
     const sec = document.createElement("section"); sec.className="bloque"; sec.id="bloque_"+p.id;
     cont.appendChild(sec);
-    const b = document.createElement("button"); b.type="button"; b.id="seg_"+p.id; b.title=`${i+1}. ${p.nombre}`; b.setAttribute("aria-label",`Ir al punto ${i+1}, ${p.nombre}`);
+    const b = document.createElement("button"); b.type="button"; b.id="seg_"+p.id; b.title=`${i+1}. ${p.nombre}`; b.setAttribute("aria-label",`Ir a la etapa ${i+1}, ${p.nombre}`);
     b.onclick = ()=> sec.scrollIntoView({behavior:"smooth",block:"start"});
     tramo.appendChild(b);
     pintarPunto(p.id);
   });
   $("cuenta").innerHTML = `0<small>de ${PUNTOS.length}</small>`;
+  PUNTOS.forEach(p=>revisarAuto(p.id));
   actualizarAvance();
 }
 
@@ -3229,7 +3231,7 @@ function htmlLectura(p,l){
 }
 
 function pintarPunto(pid){
-  const p = PUNTOS.find(x=>x.id===pid), i = PUNTOS.indexOf(p), d = datos.puntos[pid], sec = $("bloque_"+pid);
+  const p = TODAS.find(x=>x.id===pid), i = PUNTOS.indexOf(p), d = datos.puntos[pid], sec = $("bloque_"+pid);
   let h = `<div class="bloque-cab"><span class="n">${i+1}</span><h2>${esc(p.nombre)}</h2><span class="estado-pill pend" id="pill_${pid}">Pendiente</span></div>
     <p class="desc">${esc(p.desc)}</p>`;
   const pintarGrupos = ()=>{ (p.grupos||[]).forEach(g=>{
@@ -3262,10 +3264,6 @@ function pintarPunto(pid){
   h += `<span class="etiqueta">Fotos de evidencia <span class="oblig">obligatoria</span></span>
     <p class="nota" style="margin:-2px 0 8px">${esc(p.foto)}</p>
     <div class="fotos" id="fotos_${pid}"></div>
-    <span class="etiqueta">Estado del punto</span>
-    <div class="dos" data-p="${pid}">
-      <button type="button" data-v="ok" aria-pressed="${d.estado==="ok"}">Todo bien</button>
-      <button type="button" data-v="mal" aria-pressed="${d.estado==="mal"}">Hay novedad</button></div>
     <label class="etiqueta" for="obs_${pid}">Observaciones <span class="oblig" id="obsreq_${pid}" ${d.estado==="mal"?"":'style="display:none"'}>obligatoria si hay novedad</span></label>
     <textarea id="obs_${pid}" data-p="${pid}" placeholder="Qué encontró, qué hizo o qué falta">${esc(d.obs)}</textarea>`;
   sec.innerHTML = h;
@@ -3291,7 +3289,7 @@ function moverAguja(p,l){
 }
 
 function actualizarPunto(pid){
-  const p = PUNTOS.find(x=>x.id===pid), c = claseEstado(p);
+  const p = TODAS.find(x=>x.id===pid), c = claseEstado(p);
   const pill = $("pill_"+pid); pill.className = "estado-pill "+c; pill.textContent = TEXTO_ESTADO[c];
   const sec = $("bloque_"+pid); sec.className = "bloque" + (c==="pend"?"":" "+c);
   $("seg_"+pid).className = c==="pend"?"":c;
@@ -3306,7 +3304,7 @@ function actualizarAvance(){
 function pintarFotos(pid){
   const d = datos.puntos[pid];
   pintarGaleria(pid, null, $("fotos_"+pid));
-  lecturas(PUNTOS.find(x=>x.id===pid)).forEach(l=>{ if(l.it.tipo==="foto"){ const b=$(`fx_${pid}_${l.key}`); if(b) pintarGaleria(pid, l.key, b); } });
+  lecturas(TODAS.find(x=>x.id===pid)).forEach(l=>{ if(l.it.tipo==="foto"){ const b=$(`fx_${pid}_${l.key}`); if(b) pintarGaleria(pid, l.key, b); } });
 }
 function listaFotos(pid, key){
   const d = datos.puntos[pid];
@@ -3421,7 +3419,7 @@ function reducirFoto(file){
 document.addEventListener("input", e=>{
   const t = e.target;
   if(t.matches("input[type=number][data-p], input.tq-rango")){
-    const p = PUNTOS.find(x=>x.id===t.dataset.p), l = buscarLectura(p,t.dataset.k);
+    const p = TODAS.find(x=>x.id===t.dataset.p), l = buscarLectura(p,t.dataset.k);
     const idc = t.dataset.in || t.id;
     if(t.dataset.in) $(idc).value = t.value;
     datos.puntos[p.id].valores[l.key] = t.value;
@@ -3433,11 +3431,11 @@ document.addEventListener("input", e=>{
     actualizarPunto(p.id); guardar();
   } else if(t.matches("textarea[data-p]")){
     datos.puntos[t.dataset.p].obs = t.value; actualizarPunto(t.dataset.p); guardar();
-  } else if(["tecnico","cedula","obsGeneral"].includes(t.id)){ guardar(); }
+  } else if(["tecnico","cedula"].includes(t.id)){ guardar(); }
 });
 document.addEventListener("click", e=>{
   const tb = e.target.closest("button[data-turno]");
-  if(tb){ datos.turno = tb.dataset.turno; marcarTurno(); guardar(); return; }
+  if(tb){ const antes = PUNTOS.length; datos.turno = tb.dataset.turno; marcarTurno(); refrescarEtapas(); if(PUNTOS.length!==antes){ const yy=window.scrollY; pintarTodo(); window.scrollTo(0,yy); } guardar(); return; }
   const eq = e.target.closest("button.equipo");
   if(eq){
     const pid = eq.dataset.p, n = eq.dataset.u, d = datos.puntos[pid];
@@ -3451,9 +3449,9 @@ document.addEventListener("click", e=>{
   if(grupo.classList.contains("sino")){
     datos.puntos[pid].valores[grupo.dataset.k] = b.dataset.v;
     grupo.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b));
-    const pq = PUNTOS.find(x=>x.id===pid), lq = buscarLectura(pq, grupo.dataset.k);
+    const pq = TODAS.find(x=>x.id===pid), lq = buscarLectura(pq, grupo.dataset.k);
     revisarAuto(pid);
-    const pp = PUNTOS.find(x=>x.id===pid);
+    const pp = TODAS.find(x=>x.id===pid);
     if((pp.grupos||[]).some(g=>g.items.some(it=>it.mostrarSi))){ const yy = window.scrollY; pintarPunto(pid); window.scrollTo(0,yy); }
     actualizarPunto(pid); guardar();
   } else if(grupo.classList.contains("dos")){
@@ -3463,24 +3461,22 @@ document.addEventListener("click", e=>{
 function marcarTurno(){ document.querySelectorAll("button[data-turno]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.turno===datos.turno)); }
 // Marca novedad sola cuando algo queda mal y la quita si se corrige (solo si la puso la app)
 function revisarAuto(pid){
-  const d = datos.puntos[pid], p = PUNTOS.find(x=>x.id===pid), mal = tieneAlertas(p);
-  if(mal && !d.estado){ aplicarEstado(pid,"mal"); d.auto = true; guardar(); }
-  else if(!mal && d.auto && d.estado==="mal"){ d.auto = false; aplicarEstado(pid,null); }
+  const d = datos.puntos[pid], p = TODAS.find(x=>x.id===pid), mal = tieneAlertas(p);
+  const v = mal ? "mal" : "ok";
+  if(d.estado!==v) aplicarEstado(pid,v);
 }
 function marcarEstado(pid,v){
-  const p = PUNTOS.find(x=>x.id===pid);
+  const p = TODAS.find(x=>x.id===pid);
   datos.puntos[pid].auto = false;
   if(v==="ok" && tieneAlertas(p)){
-    confirmar("Este punto tiene lecturas fuera de rango o respuestas en No. ¿Seguro que todo está bien?", ()=>aplicarEstado(pid,v), "Sí, todo bien");
+    confirmar("Esta etapa tiene lecturas fuera de rango o respuestas en No. ¿Seguro que todo está bien?", ()=>aplicarEstado(pid,v), "Sí, todo bien");
     return;
   }
   aplicarEstado(pid,v);
 }
 function aplicarEstado(pid,v){
   datos.puntos[pid].estado = v;
-  const g = document.querySelector(`.dos[data-p="${pid}"]`);
-  g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.v===v));
-  $("obsreq_"+pid).style.display = v==="mal"?"":"none";
+  const ob = $("obsreq_"+pid); if(ob) ob.style.display = v==="mal"?"":"none";
   if(v!=="mal") datos.puntos[pid].auto = false;
   actualizarPunto(pid); guardar();
 }
@@ -3577,7 +3573,7 @@ window.addEventListener("resize", ajustarCanvas);
 
 // Borrador en el celular
 function guardar(){
-  datos.tecnico=$("tecnico").value; datos.cedula=$("cedula").value; datos.obsGeneral=$("obsGeneral").value;
+  datos.tecnico=$("tecnico").value; datos.cedula=$("cedula").value;
   try{ localStorage.setItem(LS_KEY, JSON.stringify(datos)); }
   catch(e){
     try{ const sin = JSON.parse(JSON.stringify(datos)); Object.values(sin.puntos).forEach(p=>p.fotos=[]); localStorage.setItem(LS_KEY, JSON.stringify(sin)); }catch(e2){}
@@ -3586,10 +3582,11 @@ function guardar(){
 function cargar(){
   try{
     const s = localStorage.getItem(LS_KEY);
-    if(s){ const r=JSON.parse(s); if(r&&r.puntos){ PUNTOS.forEach(p=>{ const x = r.puntos[p.id]; r.puntos[p.id] = Object.assign({valores:{},unidades:{},estado:"",obs:"",fotos:[],extra:{}}, x||{}); }); datos=r; } }
+    if(s){ const r=JSON.parse(s); if(r&&r.puntos){ TODAS.forEach(p=>{ const x = r.puntos[p.id]; r.puntos[p.id] = Object.assign({valores:{},unidades:{},estado:"",obs:"",fotos:[],extra:{}}, x||{}); }); datos=r; } }
   }catch(e){}
   if(!datos.diques) datos.diques = {};
-  $("tecnico").value=datos.tecnico||""; $("cedula").value=datos.cedula||""; $("obsGeneral").value=datos.obsGeneral||"";
+  refrescarEtapas();
+  $("tecnico").value=datos.tecnico||""; $("cedula").value=datos.cedula||"";
   marcarTurno();
 }
 
@@ -3618,7 +3615,7 @@ $("finalizar").onclick = ()=>{
   if(faltan.length){
     box.innerHTML = "<b>Quedó pendiente</b>"+faltan.map(esc).join("<br>"); box.classList.remove("oculto");
     const pend = PUNTOS.filter(p=>faltantes(p).length).length;
-    confirmar(`El recorrido está incompleto: ${pend} de ${PUNTOS.length} puntos sin terminar${hayFirma?"":" y sin firma"}. El PDF saldrá marcado como incompleto.`, generarReporte, "Generar incompleto");
+    confirmar(`El recorrido está incompleto: ${pend} de ${PUNTOS.length} etapas sin terminar${hayFirma?"":" y sin firma"}. El PDF saldrá marcado como incompleto.`, generarReporte, "Generar incompleto");
     return;
   }
   box.classList.add("oculto");
@@ -3664,7 +3661,7 @@ async function armarReporte(){
     inicio:ini.toISOString(), fin:fin.toISOString(),
     puntos:PUNTOS.map(p=>({id:p.id, u:unidadesActivas(p), v:datos.puntos[p.id].valores, e:datos.puntos[p.id].estado, o:datos.puntos[p.id].obs})),
     diques:datos.diques, diquesObs:datos.diquesObs||{},
-    obs:$("obsGeneral").value.trim(), fotos:huellaFotos, firma:firma?(await sha256(firma)).slice(0,16):"sin firma", incompletos
+    fotos:huellaFotos, firma:firma?(await sha256(firma)).slice(0,16):"sin firma", incompletos
   };
   const hash = await sha256(JSON.stringify(base));
   const codigo = hash.slice(0,12).toUpperCase().replace(/(.{4})/g,"$1-").replace(/-$/,"");
@@ -3678,8 +3675,8 @@ async function armarReporte(){
     "Operador: "+base.tecnico+(base.cedula?" ("+base.cedula+")":""),
     "Estado: "+estadoTexto(novedades, incompletos),
     ...(novedades.length?["Novedades: "+novedades.join("; ")]:[]),
-    ...(incompletos.length?["Sin terminar: puntos "+numeros(incompletos)]:[]),
-    "Puntos completos: "+completos+"/"+PUNTOS.length,
+    ...(incompletos.length?["Sin terminar: etapas "+numeros(incompletos)]:[]),
+    "Etapas completas: "+completos+"/"+PUNTOS.length,
     "Diques: "+DIQUES.filter(q=>datos.diques[q.id]==="Abierto").length+" abiertos, "+DIQUES.filter(q=>datos.diques[q.id]==="Cerrado").length+" cerrados"+(dqf.length?", "+dqf.length+" sin marcar":""),
     ...(firma?[]:["Sin firma del operador"]),
     "Codigo verificacion: "+codigo
@@ -3692,9 +3689,9 @@ async function armarReporte(){
 function mostrarFin(){
   $("vistaForm").classList.add("oculto"); $("vistaFin").classList.remove("oculto");
   let h = "";
-  if(reporte.incompletos.length) h += `<div class="fin-estado parcial"><strong>Recorrido incompleto</strong><span>${reporte.completos} de ${PUNTOS.length} puntos completos. Sin terminar: ${esc(reporte.incompletos.join(", "))}.</span></div>`;
+  if(reporte.incompletos.length) h += `<div class="fin-estado parcial"><strong>Recorrido incompleto</strong><span>${reporte.completos} de ${PUNTOS.length} etapas completos. Sin terminar: ${esc(reporte.incompletos.join(", "))}.</span></div>`;
   if(reporte.novedades.length) h += `<div class="fin-estado mal"><strong>${reporte.novedades.length} ${reporte.novedades.length===1?"novedad":"novedades"}</strong><span>${esc(reporte.novedades.join(", "))}.</span></div>`;
-  if(!h) h = `<div class="fin-estado ok"><strong>Todo en orden</strong><span>Los ${PUNTOS.length} puntos quedaron revisados sin novedades.</span></div>`;
+  if(!h) h = `<div class="fin-estado ok"><strong>Todo en orden</strong><span>Las ${PUNTOS.length} etapas quedaron revisadas sin novedades.</span></div>`;
   $("resumenEstado").innerHTML = h;
   $("qrImg").src = reporte.qrImg;
   $("codVer").textContent = reporte.codigo;
@@ -3749,10 +3746,10 @@ function generarPDF(){
   f("bold",12); txt(C.tinta); doc.text("Resumen", M, y); y += 4;
   draw(C.linea); doc.setLineWidth(0.3);
   const inc = reporte.incompletos.length, nov = reporte.novedades.length;
-  let banda = inc ? [C.pendS,C.pend,`Recorrido incompleto: ${reporte.completos} de ${PUNTOS.length} puntos completos`] : null;
+  let banda = inc ? [C.pendS,C.pend,`Recorrido incompleto: ${reporte.completos} de ${PUNTOS.length} etapas completas`] : null;
   if(banda){ fill(banda[0]); doc.rect(M,y,AN,9,"F"); txt(banda[1]); f("bold",10); doc.text(banda[2], M+4, y+6); y += 11; }
   if(nov){ fill(C.malS); doc.rect(M,y,AN,9,"F"); txt(C.mal); f("bold",10); doc.text(`${nov} ${nov===1?"novedad":"novedades"}`, M+4, y+6); y += 11; }
-  if(!inc && !nov){ fill(C.okS); doc.rect(M,y,AN,9,"F"); txt(C.ok); f("bold",10); doc.text("Todo en orden: los puntos quedaron revisados sin novedades", M+4, y+6); y += 11; }
+  if(!inc && !nov){ fill(C.okS); doc.rect(M,y,AN,9,"F"); txt(C.ok); f("bold",10); doc.text("Todo en orden: las etapas quedaron revisadas sin novedades", M+4, y+6); y += 11; }
   y += 2;
   PUNTOS.forEach((p,i)=>{
     const d = datos.puntos[p.id], sin = faltantes(p).length>0;
@@ -3843,8 +3840,8 @@ function generarPDF(){
     }
     // Fotos: 3 por fila, siempre debajo de su punto y con su título
     y += 3;
-    const galerias = [{ titulo:`Evidencia fotográfica · punto ${i+1}`, fotos:d.fotos }];
-    ls.forEach(l=>{ if(l.it.tipo==="foto" && (d.extra[l.key]||[]).length) galerias.push({ titulo:`${l.it.nombre} · punto ${i+1}`, fotos:d.extra[l.key] }); });
+    const galerias = [{ titulo:`Evidencia fotográfica · etapa ${i+1}`, fotos:d.fotos }];
+    ls.forEach(l=>{ if(l.it.tipo==="foto" && (d.extra[l.key]||[]).length) galerias.push({ titulo:`${l.it.nombre} · etapa ${i+1}`, fotos:d.extra[l.key] }); });
     if(!d.fotos.length){ txt(C.pend); f("italic",9); doc.text("Sin foto de evidencia", M, y+3); y += 9; }
     galerias.forEach(g=>{
       if(!g.fotos.length) return;
@@ -3865,13 +3862,6 @@ function generarPDF(){
       y += alto + 8;
     });
   });
-
-  if(reporte.base.obs){
-    const lineas = doc.splitTextToSize(reporte.base.obs, AN);
-    salto(lineas.length*4.6+14);
-    txt(C.tinta); f("bold",12); doc.text("Observaciones generales", M, y+4); y += 9;
-    f("normal",9.5); doc.text(lineas, M, y); y += lineas.length*4.6+6;
-  }
 
   // Cierre con firma y QR
   salto(56); y += 4;
@@ -3947,8 +3937,8 @@ $("descargar").onclick = async ()=>{
 function empezarNuevo(){
   confirmar("Se borrará lo que lleva de esta rutina en este celular.", ()=>{
     try{ localStorage.removeItem(LS_KEY); }catch(e){}
-    datos = nuevoRegistro(); reporte = null;
-    $("tecnico").value=""; $("cedula").value=""; $("obsGeneral").value=""; marcarTurno();
+    datos = nuevoRegistro(); reporte = null; refrescarEtapas();
+    $("tecnico").value=""; $("cedula").value=""; marcarTurno();
     ctx.clearRect(0,0,cv.width,cv.height); hayFirma=false; $("firmaEstado").textContent="Sin firmar";
     $("errores").classList.add("oculto");
     $("vistaFin").classList.add("oculto"); $("vistaForm").classList.remove("oculto");
