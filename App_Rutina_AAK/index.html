@@ -61,6 +61,8 @@ main{max-width:760px;margin:0 auto;padding:16px 12px 140px}
 
 .etiqueta{display:block;font-weight:600;font-size:15px;margin:16px 0 6px}
 .nota{font-size:13px;color:var(--sub)}
+.aviso-area{margin:10px 0 6px;padding:10px 12px;border-radius:8px;background:#FFF4D6;border:1.5px solid #E0A400;color:#6B4A00;font-size:14.5px;line-height:1.4}
+.aviso-area b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
 input[type=text],textarea{width:100%;padding:12px;border:1.5px solid var(--linea);border-radius:4px;background:#fff;font-size:17px}
 input[type=text]:focus,textarea:focus{border-color:var(--aak);outline:none}
 textarea{min-height:76px;resize:vertical}
@@ -2963,12 +2965,18 @@ const PUNTOS = [
     ]},
     items:[]},
   { id:"incendios", nombre:"Sistema contra incendios",
-    desc:"Una válvula completamente abierta y la otra parcialmente abierta. El tanque debe tener agua.",
+    desc:"Una válvula completamente abierta y la otra parcialmente abierta. El tanque debe tener agua. Revisar el medidor de ACPM: por debajo de 1/2 es novedad y pide foto del medidor.",
     foto:"Tanque con agua y válvulas",
     items:[
       { id:"valv1", tipo:"sino", nombre:"Válvula principal completamente abierta" },
       { id:"valv2", tipo:"sino", nombre:"Segunda válvula parcialmente abierta" },
       { id:"tanque", tipo:"sino", nombre:"Tanque con agua" }
+    ],
+    gruposAlFinal:true,
+    grupos:[
+      { nombre:"Verificación de combustible ACPM", items:[
+        { id:"acpm", tipo:"opc", nombre:"Nivel del medidor de ACPM", opciones:["E (vacío)","1/4","1/2","3/4","F (lleno)"], esMalo:v=> v==="E (vacío)" || v==="1/4" },
+        { id:"foto_acpm", tipo:"foto", nombre:"Foto del medidor de ACPM", mostrarSi:d=> d.valores.acpm==="E (vacío)" || d.valores.acpm==="1/4" } ]}
     ]},
   { id:"compresores_aire", nombre:"Cuarto de compresores",
     desc:"Presión de nitrógeno por encima de 60 y alimentación eléctrica de compresores en 440 VAC.",
@@ -3048,9 +3056,58 @@ const PUNTOS = [
         { id:"p_alta", tipo:"num", nombre:"Presión (manómetro)", unidad:"psi", porConfirmar:true },
         { id:"nivel_nh3", tipo:"num", nombre:"Nivel (visor)", unidad:"cm", porConfirmar:true } ]},
       ORDEN()
+    ]},
+  { id:"hidrogeno", nombre:"Generación de hidrógeno",
+    desc:"Marque los electrolizadores que estén trabajando y anote sus datos de la pantalla. Después indique qué booster está trabajando, revise que no tenga fugas ni anomalías y anote las presiones de los tanques y el flujo general.",
+    aviso:"Área restringida: ingrese solo con esfero y cuaderno, y tome los datos a mano alzada. Luego regístrelos aquí.",
+    fotoOpcional:true,
+    foto:"Solo si está permitido tomar foto en el área",
+    unidades:{ nombre:"Electrolizador", cantidad:5, etiquetas:["PIELH 01","PIELH 02","PIELH 03","PIELH 04","PIELH 05"], items:[
+      { id:"el_p", tipo:"num", nombre:"Presión", unidad:"barG", porConfirmar:true },
+      { id:"el_f", tipo:"num", nombre:"Flujo", unidad:"m³/h", porConfirmar:true },
+      { id:"el_t", tipo:"num", nombre:"Temperatura del electrolizador", unidad:"°C", porConfirmar:true },
+      { id:"el_tc", tipo:"num", nombre:"Temperatura del catalizador", unidad:"°C", porConfirmar:true } ]},
+    items:[
+      { id:"h2_booster", tipo:"opc", nombre:"¿Qué booster está trabajando?", opciones:["Booster #1","Booster #2"] },
+      { id:"h2_booster_ok", tipo:"sino", nombre:"Booster sin fugas ni anomalías" },
+      { id:"h2_pit1", tipo:"num", nombre:"Presión PIT-40001", unidad:"bar", porConfirmar:true },
+      { id:"h2_tk1", tipo:"num", nombre:"Tanque TK-H2-01 · Presión PIT-40002", unidad:"bar", porConfirmar:true },
+      { id:"h2_tk2", tipo:"num", nombre:"Tanque TK-H2-02 · Presión PIT-40003", unidad:"bar", porConfirmar:true },
+      { id:"h2_flujo", tipo:"num", nombre:"Flujo FIT-40001", unidad:"m³/h", porConfirmar:true }
+    ]},
+  { id:"roma", nombre:"Proyecto ROMA · Agitadores F7 - F6",
+    foto:"Variadores, pinza y termómetro",
+    unidades:{ nombre:"Agitador madurador TK", cantidad:2, items:[
+      { id:"ag_hz", tipo:"num", nombre:"Frecuencia", unidad:"Hz", min:0, max:60 },
+      { id:"ag_a", tipo:"num", nombre:"Corriente en la pantalla del variador", unidad:"A", porConfirmar:true },
+      { id:"ag_l1", tipo:"num", nombre:"Corriente L1 (pinza)", unidad:"A", porConfirmar:true },
+      { id:"ag_l2", tipo:"num", nombre:"Corriente L2 (pinza)", unidad:"A", porConfirmar:true },
+      { id:"ag_l3", tipo:"num", nombre:"Corriente L3 (pinza)", unidad:"A", porConfirmar:true } ]},
+    items:[],
+    gruposAlFinal:true,
+    grupos:[
+      { nombre:"Variador Bomba Buffer", items:[
+        { id:"rb_hz", tipo:"num", nombre:"Frecuencia", unidad:"Hz", min:0, max:60 },
+        { id:"rb_a", tipo:"num", nombre:"Corriente", unidad:"A", porConfirmar:true } ]},
+      { nombre:"Variador Bomba Maduradores", items:[
+        { id:"rm_hz", tipo:"num", nombre:"Frecuencia", unidad:"Hz", min:0, max:60 },
+        { id:"rm_a", tipo:"num", nombre:"Corriente", unidad:"A", porConfirmar:true } ]},
+      { nombre:"Temperatura del tablero (termómetro infrarrojo)", items:[
+        { id:"rt_var", tipo:"num", nombre:"Variadores (punto más caliente)", unidad:"°C", max:60, porConfirmar:true },
+        { id:"rt_bornes", tipo:"num", nombre:"Bornes y cables de potencia", unidad:"°C", max:60, porConfirmar:true } ]},
+      { nombre:"Revisión física de la caja reductora y del agitador · Tanque F6", items:[
+        { id:"rv_caja_f6", tipo:"sino", nombre:"Caja reductora F6 en buen estado" },
+        { id:"rv_caja_f6_foto", tipo:"foto", nombre:"Foto de la caja reductora F6" },
+        { id:"rv_agit_f6", tipo:"sino", nombre:"Agitador F6 en buen estado" },
+        { id:"rv_agit_f6_foto", tipo:"foto", nombre:"Foto del agitador F6" } ]},
+      { nombre:"Revisión física de la caja reductora y del agitador · Tanque F7", items:[
+        { id:"rv_caja_f7", tipo:"sino", nombre:"Caja reductora F7 en buen estado" },
+        { id:"rv_caja_f7_foto", tipo:"foto", nombre:"Foto de la caja reductora F7" },
+        { id:"rv_agit_f7", tipo:"sino", nombre:"Agitador F7 en buen estado" },
+        { id:"rv_agit_f7_foto", tipo:"foto", nombre:"Foto del agitador F7" } ]}
     ]}
 ];
-PUNTOS.forEach(p=>{ p.fotoObligatoria = true; });
+PUNTOS.forEach(p=>{ p.fotoObligatoria = !p.fotoOpcional; });
 
 const LS_KEY = "aak_rutina_borrador_v2";
 const ICONO_CAM = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>';
@@ -3064,6 +3121,7 @@ function nuevoRegistro(){
   PUNTOS.forEach(p=>{ r.puntos[p.id] = { valores:{}, unidades:{}, estado:"", obs:"", fotos:[], extra:{} }; });
   return r;
 }
+function nomU(U,n){ return U.etiquetas ? U.etiquetas[n-1] : `${U.nombre} ${n}`; }
 function plural(n){ n=n.toLowerCase(); return /[aeiou]$/.test(n) ? n+"s" : n+"es"; }
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -3076,7 +3134,7 @@ function lecturas(p){
   if(p.unidades){
     for(let n=1;n<=p.unidades.cantidad;n++){
       if(!d.unidades[n]) continue;
-      p.unidades.items.forEach(it=> out.push({ it, key:`${it.id}_${n}`, grupo:`${p.unidades.nombre} ${n}`, etiqueta:`${p.unidades.nombre} ${n} · ${it.nombre}` }));
+      p.unidades.items.forEach(it=> out.push({ it, key:`${it.id}_${n}`, grupo:nomU(p.unidades,n), etiqueta:`${nomU(p.unidades,n)} · ${it.nombre}` }));
     }
   }
   p.items.forEach(it=> out.push({ it, key:it.id, grupo:"", etiqueta:it.nombre }));
@@ -3124,7 +3182,7 @@ function faltantes(p){
 }
 function tieneAlertas(p){
   const d = datos.puntos[p.id];
-  return lecturas(p).some(l=> l.it.tipo==="foto" ? false : l.it.tipo==="num" ? fueraDeRango(l.it,d.valores[l.key]) : d.valores[l.key]==="no");
+  return lecturas(p).some(l=> l.it.tipo==="foto" ? false : l.it.tipo==="num" ? fueraDeRango(l.it,d.valores[l.key]) : l.it.tipo==="opc" ? !!(l.it.esMalo && !vacio(d.valores[l.key]) && l.it.esMalo(d.valores[l.key])) : d.valores[l.key]==="no");
 }
 function claseEstado(p){
   const d = datos.puntos[p.id], f = faltantes(p);
@@ -3184,7 +3242,7 @@ function htmlLectura(p,l){
 function pintarPunto(pid){
   const p = PUNTOS.find(x=>x.id===pid), i = PUNTOS.indexOf(p), d = datos.puntos[pid], sec = $("bloque_"+pid);
   let h = `<div class="bloque-cab"><span class="n">${i+1}</span><h2>${esc(p.nombre)}</h2><span class="estado-pill pend" id="pill_${pid}">Pendiente</span></div>
-    <p class="desc">${esc(p.desc)}</p>`;
+    ${p.desc?`<p class="desc">${esc(p.desc)}</p>`:""}${p.aviso?`<p class="aviso-area"><b>Importante</b>${esc(p.aviso)}</p>`:""}`;
   const pintarGrupos = ()=>{ (p.grupos||[]).forEach(g=>{
       h += `<div class="unidad"><h3>${esc(g.nombre)}</h3>`;
       lecturas(p).filter(l=>l.grupo===g.nombre).forEach(l=> h += htmlLectura(p,l));
@@ -3195,24 +3253,24 @@ function pintarPunto(pid){
     const U = p.unidades;
     h += `<span class="etiqueta" id="lbl_eq_${pid}">¿Qué ${plural(U.nombre)} están operando?</span>
       <div class="equipos" role="group" aria-labelledby="lbl_eq_${pid}">`;
-    for(let n=1;n<=U.cantidad;n++) h += `<button type="button" class="equipo" data-p="${pid}" data-u="${n}" aria-pressed="${!!d.unidades[n]}"><span class="caja"></span>${esc(U.nombre)} ${n}</button>`;
+    for(let n=1;n<=U.cantidad;n++) h += `<button type="button" class="equipo" data-p="${pid}" data-u="${n}" aria-pressed="${!!d.unidades[n]}"><span class="caja"></span>${esc(nomU(U,n))}</button>`;
     h += `</div>`;
     const act = unidadesActivas(p);
     if(!act.length) h += `<p class="nota" style="margin:8px 0 0">Toque los que estén funcionando para anotar sus lecturas.</p>`;
     act.forEach(n=>{
-      h += `<div class="unidad"><h3>${esc(U.nombre)} ${n}</h3>`;
-      lecturas(p).filter(l=>l.grupo===`${U.nombre} ${n}`).forEach(l=> h += htmlLectura(p,l));
+      h += `<div class="unidad"><h3>${esc(nomU(U,n))}</h3>`;
+      lecturas(p).filter(l=>l.grupo===nomU(U,n)).forEach(l=> h += htmlLectura(p,l));
       h += `</div>`;
     });
     const off = Array.from({length:U.cantidad},(_,k)=>k+1).filter(n=>!d.unidades[n]);
-    if(act.length && off.length) h += `<p class="apagados">No operando: ${off.map(n=>`${U.nombre} ${n}`).join(", ")}. Quedará así en el reporte.</p>`;
+    if(act.length && off.length) h += `<p class="apagados">No operando: ${off.map(n=>nomU(U,n)).join(", ")}. Quedará así en el reporte.</p>`;
     if(p.items.length) h += `<div class="unidad" style="border-left-color:#E1EAF0"><h3 style="color:var(--navy)">Sistema general</h3>`;
   }
   p.items.forEach(it=>{ const l = lecturas(p).find(x=>x.key===it.id); h += htmlLectura(p,l); });
   if(p.unidades && p.items.length) h += `</div>`;
   if(p.gruposAlFinal) pintarGrupos();
 
-  h += `<span class="etiqueta">Fotos de evidencia <span class="oblig">obligatoria</span></span>
+  h += `<span class="etiqueta">Fotos de evidencia ${p.fotoObligatoria?'<span class="oblig">obligatoria</span>':'<span class="nota">(opcional)</span>'}</span>
     <p class="nota" style="margin:-2px 0 8px">${esc(p.foto)}</p>
     <div class="fotos" id="fotos_${pid}"></div>
     <span class="etiqueta">Estado del punto</span>
@@ -3371,8 +3429,10 @@ document.addEventListener("click", e=>{
   if(grupo.classList.contains("sino")){
     datos.puntos[pid].valores[grupo.dataset.k] = b.dataset.v;
     grupo.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b));
-    if(b.dataset.v==="no" && !datos.puntos[pid].estado) aplicarEstado(pid,"mal");
     const pp = PUNTOS.find(x=>x.id===pid);
+    const lq = lecturas(pp).find(l=>l.key===grupo.dataset.k);
+    const malOpc = lq && lq.it.tipo==="opc" && lq.it.esMalo && lq.it.esMalo(b.dataset.v);
+    if((b.dataset.v==="no" || malOpc) && !datos.puntos[pid].estado) aplicarEstado(pid,"mal");
     if((pp.grupos||[]).some(g=>g.items.some(it=>it.mostrarSi))){ const yy = window.scrollY; pintarPunto(pid); window.scrollTo(0,yy); }
     actualizarPunto(pid); guardar();
   } else if(grupo.classList.contains("dos")){
@@ -3592,7 +3652,7 @@ function generarPDF(){
     if(i%2===0){ fill(C.suave); doc.rect(M,y,AN,7.4,"F"); }
     txt(C.aak); f("bold",10); doc.text(String(i+1), M+3, y+5.1);
     txt(C.tinta); f("normal",10); doc.text(p.nombre, M+10, y+5.1);
-    if(p.unidades){ const a = unidadesActivas(p); txt(C.sub); f("normal",8.5); doc.text(a.length?`${p.unidades.nombre} ${a.join(", ")} en operación`:"Sin equipos marcados", M+95, y+5.1); }
+    if(p.unidades){ const a = unidadesActivas(p); txt(C.sub); f("normal",8.5); doc.text(a.length?(p.unidades.etiquetas?`${a.map(n=>nomU(p.unidades,n)).join(", ")} en operación`:`${p.unidades.nombre} ${a.join(", ")} en operación`):"Sin equipos marcados", M+95, y+5.1); }
     pill(et, W-M-2, y+5.1, ct, cf, true);
     y += 7.4;
   });
@@ -3613,7 +3673,7 @@ function generarPDF(){
     if(p.unidades){
       const a = unidadesActivas(p), off = Array.from({length:p.unidades.cantidad},(_,k)=>k+1).filter(n=>!d.unidades[n]);
       txt(C.sub); f("normal",9);
-      doc.text(`En operación: ${a.length?a.map(n=>`${p.unidades.nombre} ${n}`).join(", "):"ninguno marcado"}${off.length?`     No operando: ${off.map(n=>`${p.unidades.nombre} ${n}`).join(", ")}`:""}`, M, y);
+      doc.text(`En operación: ${a.length?a.map(n=>nomU(p.unidades,n)).join(", "):"ninguno marcado"}${off.length?`     No operando: ${off.map(n=>nomU(p.unidades,n)).join(", ")}`:""}`, M, y);
       y += 5;
     }
     // Tabla de lecturas
@@ -3633,7 +3693,7 @@ function generarPDF(){
       if(l.it.tipo==="foto"){ const n=(d.extra[l.key]||[]).length; val = n ? `${n} foto${n>1?"s":""} (abajo)` : "Sin foto"; if(!n) col = C.pend; }
       else if(vacio(v)){ val = "Sin dato"; col = C.pend; }
       else if(l.it.tipo==="num"){ val = `${v} ${l.it.unidad}`; if(fueraDeRango(l.it,v)){ col = C.mal; nota = l.it.msgFuera ? "peligro" : "fuera de rango"; } }
-      else if(l.it.tipo==="opc"){ val = v; }
+      else if(l.it.tipo==="opc"){ val = v; if(l.it.esMalo && l.it.esMalo(v)) col = C.mal; }
       else { val = v==="si"?"Sí":"No"; if(v==="no") col = C.mal; }
       if(z%2===1){ fill(C.suave); doc.rect(M,y,AN,6.4,"F"); }
       txt(C.tinta); f("normal",9.5); doc.text(doc.splitTextToSize(l.it.nombre, 98)[0], M+2, y+4.4);
