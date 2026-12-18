@@ -109,6 +109,7 @@ textarea{min-height:76px;resize:vertical}
 .tq-barra .tq-min{pointer-events:none;position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,#FBE3E1 0 6px,#fff 6px 12px);border-right:2px dashed #D93A2F;border-radius:3px 0 0 3px}
 .tq-barra .tq-max{left:auto;right:0;border-right:0;border-left:2px dashed #D93A2F;border-radius:0 3px 3px 0}
 .tq-barra{touch-action:pan-y}
+textarea.txt-item{width:100%;margin-top:6px;min-height:64px}
 .tq-rango{pointer-events:none;--pct:0%;--liq:#2EA8E6;-webkit-appearance:none;appearance:none;position:absolute;left:-2px;right:-2px;top:50%;transform:translateY(-50%);width:calc(100% + 4px);height:44px;margin:0;background:transparent;touch-action:none;cursor:pointer}
 .tq-rango.mal{--liq:#D93A2F}
 .tq-rango::-webkit-slider-runnable-track{height:22px;border-radius:4px;background:linear-gradient(90deg,var(--liq) 0 var(--pct),transparent var(--pct))}
@@ -3037,14 +3038,33 @@ const TODAS = [
         { id:"rio_sec", tipo:"num", nombre:"Línea secundaria", unidad:"psi", min:20, msgFuera:"Presión baja" } ]}
     ],
     items:[]},
+  { id:"ptard", nombre:"PTARD",
+    desc:"Medir el pH y el cloro del agua con el kit, y registrar si se añadió hipoclorito",
+    foto:"Kit de pH y cloro con los niveles",
+    grupos:[
+      { nombre:"Calidad del agua (kit)", items:[
+        { id:"ptard_ph", tipo:"num", nombre:"Nivel de pH", unidad:"pH", lo:6, cap:8.5, paso:0.1, min:6.5, max:7.5, marcas:[6.5,7,7.5,8], msgFuera:"Fuera del rango ideal" },
+        { id:"ptard_cl", tipo:"num", nombre:"Nivel de cloro", unidad:"ppm", lo:0, cap:3, paso:0.1, min:1, max:1.5, marcas:[0.5,1,1.5,2,2.5], msgFuera:"Fuera del rango ideal" } ]},
+      { nombre:"Hipoclorito", items:[
+        { id:"ptard_hipo", tipo:"sino", sinAlerta:true, nombre:"¿Se añadió hipoclorito?" },
+        { id:"ptard_hipo_porque", tipo:"texto", nombre:"¿Por qué no se añadió?", mostrarSi:d=> d.valores.ptard_hipo==="no" },
+        { id:"ptard_hipo_foto", tipo:"foto", nombre:"Foto del hipoclorito" } ]}
+    ],
+    items:[]},
   { id:"etapa3", nombre:"PTARI · Piscinas",
-    desc:"Nivel de las piscinas, si están limpias o con grasa, nivel de la trampa y nivel de la tolva de reproceso (debe permanecer baja)",
+    desc:"Nivel de las piscinas, si están limpias o con grasa, nivel de la trampa, nivel de la tolva de reproceso (debe permanecer baja) y metros cúbicos trabajados en el turno (de 20 a 40 m³)",
     foto:"Piscinas, trampa y tolva",
     items:[
       { id:"pisc_nivel", tipo:"num", unidad:"%", cap:100, min:30, msgFuera:"Nivel bajo", nombre:"Nivel de las piscinas" },
       { id:"pisc_limpia", tipo:"opc", nombre:"Estado de las piscinas", opciones:["Limpia","Sucia (grasa)"], esMalo:malo(["Sucia (grasa)"]) },
       { id:"trampa_nivel", tipo:"num", unidad:"%", cap:100, min:30, msgFuera:"Nivel bajo", nombre:"Nivel de la trampa" },
       { id:"tolda_nivel", tipo:"num", unidad:"%", cap:100, nombre:"Nivel de la tolva de reproceso", max:30, msgFuera:"Tolva alta · debe estar baja" }
+    ],
+    gruposAlFinal:true,
+    grupos:[
+      { nombre:"Operación de la PTARI", items:[
+        { id:"ptari_trab", tipo:"sino", nombre:"¿Se trabajó la PTARI durante el turno?" },
+        { id:"ptari_m3", tipo:"num", nombre:"Metros cúbicos trabajados", unidad:"m³", lo:0, cap:100, paso:1, min:20, marcas:[20,40,60,80], msgFuera:"Menos de 20 m³", mostrarSi:d=> d.valores.ptari_trab==="si" } ]}
     ]},
   { id:"etapa5", nombre:"Torres de enfriamiento",
     desc:"En las torres 300, 200 y 75: válvula de agua potable, nivel de químicos y dosificadoras. En la torre BAC: nivel de químicos, si tiene agua y si la bomba está prendida",
@@ -3126,10 +3146,10 @@ function vacio(v){ return v===undefined || v===null || v===""; }
 function fueraDeRango(it, v){
   if(vacio(v) || isNaN(v)) return false;
   v = Number(v);
-  return (it.min!=null && v<it.min) || (it.max!=null && v>it.max) || (it.cap!=null && (v>it.cap || v<0));
+  return (it.min!=null && v<it.min) || (it.max!=null && v>it.max) || (it.cap!=null && (v>it.cap || v<(it.lo||0)));
 }
 function msgFuera(it,v){
-  if(it.cap!=null && !vacio(v) && (Number(v)>it.cap || Number(v)<0)) return it.unidad==="%" ? "Debe estar entre 0 y 100 %" : `No cabe: el tanque es de ${it.cap} ${it.unidad}`;
+  if(it.cap!=null && !vacio(v) && (Number(v)>it.cap || Number(v)<(it.lo||0))) return it.lo!=null ? `Debe estar entre ${it.lo} y ${it.cap}` : it.unidad==="%" ? "Debe estar entre 0 y 100 %" : `No cabe: el tanque es de ${it.cap} ${it.unidad}`;
   return it.msgFuera||"Fuera de rango";
 }
 // Escala visual: dominio y banda aceptable
@@ -3199,6 +3219,10 @@ function htmlLectura(p,l){
     return `<div class="lectura"><span class="nombre">${esc(it.nombre)} <span class="oblig">obligatoria</span></span>
       <div class="fotos" id="fx_${p.id}_${l.key}"></div></div>`;
   }
+  if(it.tipo==="texto"){
+    return `<div class="lectura"><span class="nombre">${esc(it.nombre)}</span>
+      <textarea class="txt-item" rows="2" data-p="${p.id}" data-k="${l.key}" placeholder="Escriba el motivo">${esc(v)}</textarea></div>`;
+  }
   if(it.tipo==="opc"){
     return `<div class="lectura"><span class="nombre">${esc(it.nombre)}</span>
       <div class="sino opc" data-p="${p.id}" data-k="${l.key}">
@@ -3214,11 +3238,13 @@ function htmlLectura(p,l){
   let pie;
   if(it.cap!=null){
     const pct = it.unidad==="%";
-    const marcas = (pct?[25,50,75]:[20,40,60,80]).map(m=>`<i style="left:${m/it.cap*100}%"><b>${m}${pct?"%":""}</b></i>`).join("");
-    const zonaMin = it.min!=null ? `<div class="tq-min" style="width:${it.min/it.cap*100}%"></div>` : "";
-    const zonaMax = it.max!=null ? `<div class="tq-min tq-max" style="width:${(it.cap-it.max)/it.cap*100}%"></div>` : "";
-    const txt = [pct ? "0 a 100 %" : `Tanque de ${it.cap} ${it.unidad}`, it.min!=null?`mínimo ${it.min} ${it.unidad}`:"", it.max!=null?`máximo ${it.max} ${it.unidad}`:"", it.porConfirmar&&(it.min!=null||it.max!=null)?"por confirmar":""].filter(Boolean).join(" · ");
-    pie = `<div class="tq-barra">${zonaMin}${zonaMax}${marcas}<input type="range" class="tq-rango" min="0" max="${it.cap}" step="1" id="ag_${idc}" data-p="${p.id}" data-k="${l.key}" data-in="${idc}" value="${vacio(v)?0:esc(v)}" aria-label="${esc(it.nombre)} en ${esc(it.unidad)}"></div>
+    const lo = it.lo||0, pos = m=> (m-lo)/(it.cap-lo)*100;
+    const marcas = (it.marcas || (pct?[25,50,75]:[20,40,60,80])).map(m=>`<i style="left:${pos(m)}%"><b>${String(m).replace(".",",")}${pct?"%":""}</b></i>`).join("");
+    const zonaMin = it.min!=null ? `<div class="tq-min" style="width:${pos(it.min)}%"></div>` : "";
+    const zonaMax = it.max!=null ? `<div class="tq-min tq-max" style="width:${100-pos(it.max)}%"></div>` : "";
+    const fx = x=> (it.paso<1 ? Number(x).toFixed(1) : String(x)).replace(".",",");
+    const txt = it.lo!=null ? (it.max!=null ? `Ideal entre ${fx(it.min)} y ${fx(it.max)} ${it.unidad}` : `Mínimo ${fx(it.min)} ${it.unidad}`) : [pct ? "0 a 100 %" : `Tanque de ${it.cap} ${it.unidad}`, it.min!=null?`mínimo ${it.min} ${it.unidad}`:"", it.max!=null?`máximo ${it.max} ${it.unidad}`:"", it.porConfirmar&&(it.min!=null||it.max!=null)?"por confirmar":""].filter(Boolean).join(" · ");
+    pie = `<div class="tq-barra">${zonaMin}${zonaMax}${marcas}<input type="range" class="tq-rango" min="${lo}" max="${it.cap}" step="${it.paso||1}" id="ag_${idc}" data-p="${p.id}" data-k="${l.key}" data-in="${idc}" value="${vacio(v)?lo:esc(v)}" aria-label="${esc(it.nombre)} en ${esc(it.unidad)}"></div>
       <div class="rango"><span>${esc(txt)}</span><span class="msg" id="al_${idc}">${fuera?esc(msgFuera(it,v)):""}</span></div>`;
   } else if(esc_){
     pie = `<div class="escala" aria-hidden="true"><div class="banda" style="left:${esc_.desde}%;width:${esc_.hasta-esc_.desde}%"></div><div class="aguja" id="ag_${idc}"></div></div>
@@ -3278,8 +3304,9 @@ function moverAguja(p,l){
   if(!ag) return;
   if(l.it.cap!=null){
     const n = Number(v), ok = !vacio(v) && !isNaN(v);
-    ag.style.setProperty("--pct", ok ? Math.max(0,Math.min(100,n/l.it.cap*100))+"%" : "0%");
-    if(ok && document.activeElement!==ag) ag.value = Math.max(0,Math.min(l.it.cap,n));
+    const lo = l.it.lo||0;
+    ag.style.setProperty("--pct", ok ? Math.max(0,Math.min(100,(n-lo)/(l.it.cap-lo)*100))+"%" : "0%");
+    if(ok && document.activeElement!==ag) ag.value = Math.max(lo,Math.min(l.it.cap,n));
     ag.className = "tq-rango" + (!ok ? " vacio" : fueraDeRango(l.it,v) ? " mal" : "");
     return;
   }
@@ -3410,8 +3437,9 @@ function reducirFoto(file){
       else return;
     }
     e.preventDefault();
-    const cap = Number(arr.r.max), w = arr.bar.getBoundingClientRect().width;
-    const v = Math.round(Math.max(0, Math.min(cap, arr.v0 + dx/w*cap)));
+    const cap = Number(arr.r.max), lo = Number(arr.r.min)||0, paso = Number(arr.r.step)||1, w = arr.bar.getBoundingClientRect().width;
+    const dec = paso<1 ? 1 : 0;
+    const v = (Math.round(Math.max(lo, Math.min(cap, arr.v0 + dx/w*(cap-lo)))/paso)*paso).toFixed(dec);
     if(String(v)!==arr.r.value || $(arr.r.dataset.in).value===""){ arr.r.value = v; arr.r.dispatchEvent(new Event("input",{bubbles:true})); }
   }, {passive:false});
   const fin = e=>{ if(arr && e.pointerId===arr.id) arr=null; };
@@ -3419,6 +3447,7 @@ function reducirFoto(file){
 })();
 document.addEventListener("input", e=>{
   const t = e.target;
+  if(t.matches("textarea.txt-item")){ datos.puntos[t.dataset.p].valores[t.dataset.k] = t.value; actualizarPunto(t.dataset.p); guardar(); return; }
   if(t.matches("input[type=number][data-p], input.tq-rango")){
     const p = TODAS.find(x=>x.id===t.dataset.p), l = buscarLectura(p,t.dataset.k);
     const idc = t.dataset.in || t.id;
@@ -3818,7 +3847,8 @@ function generarPDF(){
       const v = d.valores[l.key]; let val, col = C.tinta, nota = "";
       if(l.it.tipo==="foto"){ const n=(d.extra[l.key]||[]).length; val = n ? `${n} foto${n>1?"s":""} (abajo)` : "Sin foto"; if(!n) col = C.pend; }
       else if(vacio(v)){ val = "Sin dato"; col = C.pend; }
-      else if(l.it.tipo==="num"){ val = `${v} ${l.it.unidad}`; if(fueraDeRango(l.it,v)){ col = C.mal; nota = l.it.cap!=null ? (Number(v)>l.it.cap||Number(v)<0 ? "revisar dato" : (l.it.min!=null && Number(v)<l.it.min) ? "nivel bajo" : "nivel alto") : (l.it.msgFuera ? "peligro" : "fuera de rango"); } }
+      else if(l.it.tipo==="num"){ val = `${v} ${l.it.unidad}`; if(fueraDeRango(l.it,v)){ col = C.mal; nota = l.it.cap!=null ? (Number(v)>l.it.cap||Number(v)<(l.it.lo||0) ? "revisar dato" : (l.it.min!=null && Number(v)<l.it.min) ? (l.it.lo!=null?"bajo":"nivel bajo") : (l.it.lo!=null?"alto":"nivel alto")) : (l.it.msgFuera ? "peligro" : "fuera de rango"); } }
+      else if(l.it.tipo==="texto"){ f("bold",10); const ls = doc.splitTextToSize(String(v).replace(/\s+/g," ").trim(), W-M-2-(M+104)); val = ls[0] + (ls.length>1?"…":""); }
       else if(l.it.tipo==="opc"){ val = v; if(esMala(l,d)) col = C.mal; }
       else { val = v==="si"?"Sí":"No"; if(esMala(l,d)) col = C.mal; }
       if(z%2===1){ fill(C.suave); doc.rect(M,y,AN,6.4,"F"); }
