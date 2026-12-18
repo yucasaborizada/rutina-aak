@@ -3077,7 +3077,8 @@ const PUNTOS = [
     ]},
   { id:"roma", nombre:"Proyecto ROMA · Agitadores F7 - F6",
     foto:"Variadores, pinza y termómetro",
-    unidades:{ nombre:"Agitador madurador TK", cantidad:2, items:[
+    fotosDespuesDe:"Temperatura del tablero (termómetro infrarrojo)",
+    unidades:{ nombre:"Agitador madurador TK", plural:"agitadores maduradores", cantidad:2, items:[
       { id:"ag_hz", tipo:"num", nombre:"Frecuencia", unidad:"Hz", min:0, max:60 },
       { id:"ag_a", tipo:"num", nombre:"Corriente en la pantalla del variador", unidad:"A", porConfirmar:true },
       { id:"ag_l1", tipo:"num", nombre:"Corriente L1 (pinza)", unidad:"A", porConfirmar:true },
@@ -3170,7 +3171,7 @@ function escala(it){
 // Estado de cada punto
 function faltantes(p){
   const d = datos.puntos[p.id], f = [];
-  if(p.unidades && unidadesActivas(p).length===0) f.push(`elegir ${plural(p.unidades.nombre)} en operación`);
+  if(p.unidades && unidadesActivas(p).length===0) f.push(`elegir ${(p.unidades.plural||plural(p.unidades.nombre))} en operación`);
   lecturas(p).forEach(l=>{
     if(l.it.tipo==="foto"){ if(!(d.extra[l.key]||[]).length) f.push(l.it.nombre.toLowerCase()); }
     else if(vacio(d.valores[l.key])) f.push(l.etiqueta);
@@ -3243,15 +3244,19 @@ function pintarPunto(pid){
   const p = PUNTOS.find(x=>x.id===pid), i = PUNTOS.indexOf(p), d = datos.puntos[pid], sec = $("bloque_"+pid);
   let h = `<div class="bloque-cab"><span class="n">${i+1}</span><h2>${esc(p.nombre)}</h2><span class="estado-pill pend" id="pill_${pid}">Pendiente</span></div>
     ${p.desc?`<p class="desc">${esc(p.desc)}</p>`:""}${p.aviso?`<p class="aviso-area"><b>Importante</b>${esc(p.aviso)}</p>`:""}`;
+  const htmlFotos = ()=> `<span class="etiqueta">Fotos de evidencia ${p.fotoObligatoria?'<span class="oblig">obligatoria</span>':'<span class="nota">(opcional)</span>'}</span>
+    <p class="nota" style="margin:-2px 0 8px">${esc(p.foto)}</p>
+    <div class="fotos" id="fotos_${pid}"></div>`;
   const pintarGrupos = ()=>{ (p.grupos||[]).forEach(g=>{
       h += `<div class="unidad"><h3>${esc(g.nombre)}</h3>`;
       lecturas(p).filter(l=>l.grupo===g.nombre).forEach(l=> h += htmlLectura(p,l));
       h += `</div>`;
+      if(p.fotosDespuesDe===g.nombre) h += htmlFotos();
     }); };
   if(!p.gruposAlFinal) pintarGrupos();
   if(p.unidades){
     const U = p.unidades;
-    h += `<span class="etiqueta" id="lbl_eq_${pid}">¿Qué ${plural(U.nombre)} están operando?</span>
+    h += `<span class="etiqueta" id="lbl_eq_${pid}">¿Qué ${(U.plural||plural(U.nombre))} están operando?</span>
       <div class="equipos" role="group" aria-labelledby="lbl_eq_${pid}">`;
     for(let n=1;n<=U.cantidad;n++) h += `<button type="button" class="equipo" data-p="${pid}" data-u="${n}" aria-pressed="${!!d.unidades[n]}"><span class="caja"></span>${esc(nomU(U,n))}</button>`;
     h += `</div>`;
@@ -3270,9 +3275,7 @@ function pintarPunto(pid){
   if(p.unidades && p.items.length) h += `</div>`;
   if(p.gruposAlFinal) pintarGrupos();
 
-  h += `<span class="etiqueta">Fotos de evidencia ${p.fotoObligatoria?'<span class="oblig">obligatoria</span>':'<span class="nota">(opcional)</span>'}</span>
-    <p class="nota" style="margin:-2px 0 8px">${esc(p.foto)}</p>
-    <div class="fotos" id="fotos_${pid}"></div>
+  h += `${p.fotosDespuesDe?"":htmlFotos()}
     <span class="etiqueta">Estado del punto</span>
     <div class="dos" data-p="${pid}">
       <button type="button" data-v="ok" aria-pressed="${d.estado==="ok"}">Todo bien</button>
